@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguimiento de Proyectos — Solo Información</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b1531; --bg2:#0c295f;
+    --card:#ffffff; --ink:#0f172a; --muted:#64748b; --border:#e5e7eb;
+    --ok:#16a34a; --warn:#f59e0b; --danger:#ef4444; --blue:#2563eb;
+    --row:#f8fafc;
+  }
+  *{box-sizing:border-box}
+  html, body{height:100%}
+  body{margin:0; background:#f5f7fb; color:var(--ink); font-family:Inter,system-ui,Segoe UI,Roboto; overflow:hidden}
+
+  /* Header */
+  header{background:linear-gradient(100deg,var(--bg2), var(--bg) 70%); color:#fff; padding:22px}
+  header h1{margin:0 0 6px 0; font-size:26px; font-weight:800}
+  header p{margin:0; opacity:.9}
+
+  /* App layout: todo visible sin scroll vertical de la página */
+  .app{height:calc(100% - 86px); /* header aprox */ display:grid; grid-template-rows:auto auto 1fr; gap:12px; padding:16px; max-width:1400px; margin:0 auto}
+
+  /* KPIs */
+  .kpis{display:grid; grid-template-columns:repeat(6,1fr); gap:10px}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px; box-shadow:0 8px 24px rgba(10,21,59,.06)}
+  .kpi-title{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em}
+  .kpi-value{font-size:26px; font-weight:800}
+  .kpi-sub{font-size:12px; color:var(--muted)}
+  .barbox{height:8px; background:#e5e7eb; border-radius:999px; overflow:hidden; margin-top:8px}
+  .bar{height:100%; background:linear-gradient(90deg,#22c55e,#2563eb); width:0}
+
+  /* Toolbar */
+  .tools{display:flex; gap:10px; flex-wrap:wrap}
+  .ctrl{background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px 12px; display:flex; align-items:center; gap:8px}
+  .ctrl input, .ctrl select{border:none; outline:none; font:inherit; background:transparent; min-width:160px}
+  .btn{background:var(--blue); color:#fff; border:none; padding:10px 14px; border-radius:10px; font-weight:700; cursor:pointer}
+
+  /* Table region uses remaining height with its own scroll */
+  .table-wrap{min-height:0; /* clave */}
+  .table-card{height:100%; display:flex; flex-direction:column}
+  .table-scroll{flex:1 1 auto; overflow:auto; border-radius:12px}
+  table{width:100%; border-collapse:separate; border-spacing:0}
+  thead th{
+    position:sticky; top:0; background:#f1f5f9; color:#0f172a;
+    font-size:12px; text-transform:uppercase; letter-spacing:.06em;
+    padding:12px; border-bottom:1px solid var(--border); text-align:left; cursor:pointer
+  }
+  tbody td{padding:12px; border-bottom:1px solid var(--border); vertical-align:top}
+  tbody tr:nth-child(even){background:var(--row)}
+  .foot{padding:8px 12px; font-size:12px; color:var(--muted); border-top:1px solid var(--border)}
+  /* Chips y estado */
+  .status{font-weight:700; font-size:12px; padding:6px 10px; border-radius:999px; display:inline-block}
+  .s-entregado{background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0}
+  .s-proceso{background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe}
+  .s-suspendido{background:#f1f5f9; color:#475569; border:1px solid #e2e8f0}
+  .s-urgente{background:#fff7ed; color:#9a3412; border:1px solid #fed7aa}
+  .s-vencida{background:#fef2f2; color:#991b1b; border:1px solid #fecaca}
+  .bool{display:inline-grid; place-content:center; width:22px; height:22px; border-radius:6px; border:1px solid var(--border); font-size:12px}
+  .bool.y{background:#ecfdf5; color:#047857; border-color:#a7f3d0}
+  .bool.n{background:#fff7ed; color:#b45309; border-color:#fed7aa}
+  .muted{color:var(--muted); font-size:12px}
+  .progress{height:8px; width:100%; background:#e5e7eb; border-radius:999px; overflow:hidden}
+  .bar2{height:100%; background:linear-gradient(90deg,#22c55e,#2563eb); width:0}
+  .chip{display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px; font-weight:700}
+  .chip.ok{background:#ecfdf5; color:#047857; border:1px solid #a7f3d0}
+  .chip.warn{background:#fffbeb; color:#b45309; border:1px solid #fde68a}
+  .chip.bad{background:#fef2f2; color:#b91c1c; border:1px solid #fecaca}
+  .note{white-space:pre-wrap}
+
+  /* Responsive */
+  @media (max-width:1200px){ .kpis{grid-template-columns:repeat(3,1fr)} }
+  @media (max-width:720px){
+    .kpis{grid-template-columns:1fr}
+    thead{display:none}
+    tbody td{display:block}
+    tbody tr{margin-bottom:12px; display:block; background:#fff; border:1px solid var(--border); border-radius:12px}
+    tbody td::before{content:attr(data-label); display:block; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:4px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Seguimiento de Proyectos • 2025</h1>
+  <p>Solo información • Sin gráficos • Vista responsiva (se ajusta a pantalla)</p>
+</header>
+
+<div class="app">
+  <!-- KPIs -->
+  <div class="kpis">
+    <div class="card"><div class="kpi-title">Proyectos (excluye títulos)</div><div class="kpi-value" id="kTotal">–</div></div>
+    <div class="card"><div class="kpi-title">Finalizados</div><div class="kpi-value" id="kFin">–</div><div class="kpi-sub">Estado: Entregado</div></div>
+    <div class="card"><div class="kpi-title">% Cumplimiento</div><div class="kpi-value" id="kCumpl">–</div><div class="barbox"><div class="bar" id="kBar"></div></div></div>
+    <div class="card"><div class="kpi-title">En proceso</div><div class="kpi-value" id="kProc">–</div></div>
+    <div class="card"><div class="kpi-title">Vencidos</div><div class="kpi-value" id="kVen">–</div></div>
+    <div class="card"><div class="kpi-title">Próx. 7 días</div><div class="kpi-value" id="kWeek">–</div><div class="kpi-sub">Entregas en ≤7 días</div></div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="tools">
+    <div class="ctrl">🔎 <input id="q" type="search" placeholder="Buscar por proyecto, solicitante, responsable…"></div>
+    <div class="ctrl">🏷️
+      <select id="fEstado">
+        <option value="">Estado (todos)</option>
+        <option>Entregado</option><option>En proceso</option><option>Urgente</option>
+        <option>Suspendido</option><option>Vencida</option><option>Próxima</option>
+      </select>
+    </div>
+    <div class="ctrl">🎯
+      <select id="fPrioridad">
+        <option value="">Prioridad (todas)</option>
+        <option>ALTA</option><option>MEDIA</option>
+      </select>
+    </div>
+    <div class="ctrl">👤
+      <select id="fResp">
+        <option value="">Responsable (todos)</option>
+      </select>
+    </div>
+    <button class="btn" id="btnCsv">Exportar CSV</button>
+  </div>
+
+  <!-- Tabla -->
+  <div class="table-wrap">
+    <div class="card table-card">
+      <div class="table-scroll">
+        <table id="tbl">
+          <thead>
+            <tr>
+              <th data-k="proyecto">Proyecto</th>
+              <th data-k="solicitado">Solicitado por</th>
+              <th data-k="responsable">Responsable</th>
+              <th data-k="prioridad">Prioridad</th>
+              <th data-k="inicio">Inicio</th>
+              <th data-k="limite">Fecha Límite</th>
+              <th data-k="entrega">Entrega</th>
+              <th data-k="dias">Días</th>
+              <th data-k="avance">Avance</th>
+              <th data-k="estado">Estado</th>
+              <th data-k="entregado">Entregado</th>
+              <th data-k="detener">Detener</th>
+              <th data-k="indicador">Indicador</th>
+              <th data-k="obs">Observación</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="foot" id="foot"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== Datos (con títulos excluidos por isTitulo:true) ===== */
+const projects = [
+  {proyecto:"Actualización de correos médicos", solicitado:"PEÑA JARA GINA MELISSA", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"10/01/2025", limite:"31/03/2025", entrega:"", dias:0, avance:0.00, estado:"Suspendido", entregado:false, detener:true, indicador:100.00, obs:`De acuerdo con la reunión de la semana pasada, quedamos con la Dra. Melissa en revisar el avance del diligenciamiento del formulario enviado a los médicos, para verificar si ya podemos empezar a actualizar la información`},
+  {proyecto:"Actualización de información de clientes: App Interna y App Externa", solicitado:"PEÑA JARA GINA MELISSA", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"17/02/2025", limite:"31/03/2025", entrega:"", dias:0, avance:0.00, estado:"Suspendido", entregado:false, detener:true, indicador:100.00, obs:`Estamos a la espera de la revisión del archivo Excel por parte del equipo de Gestión de la Oferta.`},
+  {proyecto:"Administración de Datos de Secuenciación", solicitado:"MONROY ALVAREZ MAYLLER JOSEPH", responsable:"Leonel Mejia", prioridad:"ALTA", inicio:"11/02/2025", limite:"16/04/2025", entrega:"16/04/2025", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Se encuentra en proceso de actualización`},
+
+  {proyecto:"Microsoft Power BI: Indicadores (15 Reportes)", isTitulo:true},
+  {proyecto:"Microsoft Power BI: Indicadores Comerciales", solicitado:"SANCHEZ SANCHEZ OSWALDO", responsable:"Leonel Mejia", prioridad:"ALTA", inicio:"14/01/2025", limite:"12/08/2025", entrega:"", dias:2, avance:99.05, estado:"Urgente", entregado:false, detener:false, indicador:100.00, obs:`Se solicitó al Sr. Oswaldo Sánchez una ampliación del plazo...`},
+  {proyecto:"Microsoft Power BI: Indicadores de Agendamiento Citas Médicas Fase 3", solicitado:"PAULA ANDREA QUINTERO PINEDA", responsable:"Juan Esteban", prioridad:"MEDIA", inicio:"08/05/2025", limite:"15/08/2025", entrega:"", dias:5, avance:94.95, estado:"Próxima", entregado:false, detener:false, indicador:100.00, obs:`El lunes 11 de agosto se enviará el enlace...`},
+  {proyecto:"Microsoft Power BI: Indicadores de Biogem (Colombia) Fase 4", solicitado:"BUTRON GRANADOS LAURA PATRICIA", responsable:"Luis Angel Niño", prioridad:"MEDIA", inicio:"28/04/2025", limite:"08/08/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Entregado y socializado.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Biogem (México) Fase 4", solicitado:"BUTRON GRANADOS LAURA PATRICIA", responsable:"Luis Angel Niño", prioridad:"MEDIA", inicio:"28/04/2025", limite:"08/08/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Entregado y socializado.`},
+  {proyecto:"Microsoft Power BI: Indicadores de GSK", solicitado:"BUTRON GRANADOS LAURA PATRICIA", responsable:"Luis Angel Niño", prioridad:"MEDIA", inicio:"05/04/2025", limite:"25/05/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Entregado.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Roche Fase 5", solicitado:"BUTRON GRANADOS LAURA PATRICIA", responsable:"Luis Angel Niño", prioridad:"MEDIA", inicio:"05/04/2025", limite:"25/07/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Entregado.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Novartis Fase 3", solicitado:"BUTRON GRANADOS LAURA PATRICIA", responsable:"Leonel Mejia", prioridad:"ALTA", inicio:"28/04/2025", limite:"05/08/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Entregado.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Novartis 2,0", solicitado:"MORA ROLDAN JENNY STEPHANIE", responsable:"Luis Angel Niño", prioridad:"ALTA", inicio:"28/04/2025", limite:"10/06/2025", entrega:"", dias:-61, avance:39.00, estado:"Vencida", entregado:false, detener:false, indicador:93.90, obs:`Ampliación de plazo solicitada.`},
+  {proyecto:"Microsoft Power BI: Indicadores de People DNA", solicitado:"TORRES GONZALEZ ANDRES DARIO", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"28/04/2025", limite:"10/07/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:``},
+  {proyecto:"Microsoft Power BI: Indicadores de Cartera", solicitado:"FAJARDO ROMERO YESMITH ROCIO", responsable:"Luis Angel Niño", prioridad:"MEDIA", inicio:"01/01/2025", limite:"20/06/2025", entrega:"", dias:0, avance:0.00, estado:"Suspendido", entregado:false, detener:true, indicador:100.00, obs:`Definiendo clasificación de riesgo.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Casos de Genética con Resultados Vs Facturado", solicitado:"ZAPATA GOMEZ WILMAR", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"15/05/2025", limite:"10/06/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Ok.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Dra. Marcela G.", solicitado:"GALVEZ BERMUDEZ JUBBY MARCELA", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"15/01/2025", limite:"25/01/2025", entrega:"", dias:0, avance:0.00, estado:"Suspendido", entregado:false, detener:true, indicador:100.00, obs:`En aprobación.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Laboratorio Fase5", solicitado:"VALERO RUBIO DANYELA FAISURY", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"10/06/2025", limite:"25/08/2025", entrega:"", dias:15, avance:80.26, estado:"En proceso", entregado:false, detener:false, indicador:100.00, obs:`Nuevo indicador de muestras.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Mesa de Ayuda", solicitado:"PAULA ANDREA QUINTERO PINEDA", responsable:"Luis Angel Niño", prioridad:"ALTA", inicio:"07/05/2025", limite:"20/05/2025", entrega:"", dias:0, avance:0.00, estado:"Suspendido", entregado:false, detener:true, indicador:100.00, obs:`Datos no están en Mantis.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Referencia Fase 5", solicitado:"PEÑA JARA GINA MELISSA", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"01/02/2025", limite:"10/06/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Aprobado.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Seguimiento de Admisiones y Recaudo", solicitado:"PAULA ANDREA QUINTERO PINEDA", responsable:"Juan Esteban", prioridad:"MEDIA", inicio:"15/04/2025", limite:"16/06/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Aprobado.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Resultados", solicitado:"PEÑA JARA GINA MELISSA", responsable:"Luis Angel Niño", prioridad:"MEDIA", inicio:"15/05/2025", limite:"05/07/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Aprobado.`},
+  {proyecto:"Microsoft Power BI: Indicadores de Entrega de Resultados", solicitado:"PEÑA JARA GINA MELISSA", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"15/05/2025", limite:"15/07/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Aprobado.`},
+  {proyecto:"Microsoft Power BI: Seguimiento de Importaciones de Competidores", solicitado:"BERNAL AYALA MARIA MARGARITA", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"15/04/2025", limite:"15/05/2025", entrega:"20/08/2025", dias:10, avance:92.13, estado:"En proceso", entregado:false, detener:false, indicador:100.00, obs:`Extracción NGS (516k filas) → dashboard.`},
+  {proyecto:"Microsoft Power BI: Seguridad y Salud en el Trabajo", solicitado:"MATOREL PAYARES STEPFANIE MARCELA", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"15/02/2025", limite:"25/05/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Entregado y socializado.`},
+  {proyecto:"Reporte General de Peticiones de Genética (Colombia)", solicitado:"SUAREZ RUBIANO MONICA", responsable:"Juan Esteban", prioridad:"MEDIA", inicio:"01/08/2025", limite:"08/08/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Falta aprobación final.`},
+  {proyecto:"Reporte General de Peticiones de Genética (Ecuador)", solicitado:"MONROY ALVAREZ MAYLLER JOSEPH", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"15/07/2025", limite:"05/08/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`Aprobado.`},
+  {proyecto:"Migración del servicio de almacenamiento de datos en Power BI (tiempo real)", solicitado:"VERA GARCIA DAVID LEONARDO", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"05/03/2025", limite:"01/06/2025", entrega:"", dias:0, avance:0.00, estado:"Suspendido", entregado:false, detener:true, indicador:100.00, obs:`Revisión con Microsoft Fabric.`},
+  {proyecto:"Plan de Trabajo: Actualización de Base de Datos a MySQL 9.0 (Innovation)", solicitado:"MEJIA ZUÑIGA LEONEL DE JESUS", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"01/03/2025", limite:"", entrega:"", dias:0, avance:0.00, estado:"En proceso", entregado:false, detener:false, indicador:100.00, obs:`Esperando aprobación de créditos.`},
+  {proyecto:"Plan de Trabajo: Actualización de Servidores de Aplicaciones a S.O. AlmaLinux", solicitado:"MEJIA ZUÑIGA LEONEL DE JESUS", responsable:"Leonel Mejia", prioridad:"MEDIA", inicio:"01/03/2025", limite:"", entrega:"", dias:0, avance:0.00, estado:"En proceso", entregado:false, detener:false, indicador:100.00, obs:`Migrar apps del servidor 4 al 7.`},
+
+  {proyecto:"Studio R", isTitulo:true},
+  {proyecto:"Studio R – Notificación de Crons Caídos de Cargue de Casos tanto Gencell y Sanitas", solicitado:"MEJIA ZUÑIGA LEONEL DE JESUS", responsable:"Juan Esteban", prioridad:"MEDIA", inicio:"10/01/2025", limite:"15/07/2025", entrega:"", dias:0, avance:100.00, estado:"Entregado", entregado:true, detener:false, indicador:100.00, obs:`OK.`},
+  {proyecto:"Studio R – Notificación de usuarios bloqueados y activación automática", solicitado:"MEJIA ZUÑIGA LEONEL DE JESUS", responsable:"Juan Esteban", prioridad:"MEDIA", inicio:"25/05/2025", limite:"15/07/2025", entrega:"", dias:-26, avance:74.00, estado:"Vencida", entregado:false, detener:false, indicador:97.40, obs:`En pruebas.`},
+  {proyecto:"Studio R – Notificación de facturación pendiente de consulta", solicitado:"MEJIA ZUÑIGA LEONEL DE JESUS", responsable:"Juan Esteban", prioridad:"MEDIA", inicio:"25/05/2025", limite:"15/07/2025", entrega:"", dias:-26, avance:74.00, estado:"Vencida", entregado:false, detener:false, indicador:97.40, obs:`En pruebas.`},
+];
+
+const meses = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+const tbody = document.querySelector("#tbl tbody");
+const fEstado = document.querySelector("#fEstado");
+const fPrioridad = document.querySelector("#fPrioridad");
+const fResp = document.querySelector("#fResp");
+const q = document.querySelector("#q");
+let sortKey = "limite", sortAsc = true;
+
+/* ==== util ==== */
+function fmtPct(x){ return `${(x??0).toFixed(2)}%`; }
+function statusClass(s){
+  const t=(s||"").toLowerCase();
+  if(t.includes("entregado")) return "s-entregado";
+  if(t.includes("proceso")||t.includes("próxima")) return "s-proceso";
+  if(t.includes("urgente")) return "s-urgente";
+  if(t.includes("vencida")) return "s-vencida";
+  if(t.includes("suspend")) return "s-suspendido";
+  return "s-proceso";
+}
+function fillResponsables(){
+  const s = new Set(projects.filter(p=>!p.isTitulo).map(p=>p.responsable).filter(Boolean));
+  [...s].sort().forEach(v=>{ const o=document.createElement("option"); o.textContent=v; o.value=v; fResp.appendChild(o); });
+}
+function applyFilters(list){
+  const text=(q.value||"").toLowerCase();
+  const e=fEstado.value, pr=fPrioridad.value, r=fResp.value;
+  return list.filter(p=>{
+    if(p.isTitulo) return false;
+    const hit = (p.proyecto||"").toLowerCase().includes(text) ||
+                (p.solicitado||"").toLowerCase().includes(text) ||
+                (p.responsable||"").toLowerCase().includes(text) ||
+                (p.obs||"").toLowerCase().includes(text);
+    if(!hit) return false;
+    if(e && p.estado!==e) return false;
+    if(pr && p.prioridad!==pr) return false;
+    if(r && p.responsable!==r) return false;
+    return true;
+  });
+}
+function sortBy(list,key){
+  const coll = new Intl.Collator("es");
+  return list.sort((a,b)=>{
+    const va=a[key]??"", vb=b[key]??"";
+    if(["avance","dias","indicador"].includes(key)) return (va - vb)*(sortAsc?1:-1);
+    return coll.compare(String(va),String(vb))*(sortAsc?1:-1);
+  });
+}
+function row(p){
+  const tr=document.createElement("tr");
+  const L={proyecto:"Proyecto", solicitado:"Solicitado por", responsable:"Responsable", prioridad:"Prioridad", inicio:"Inicio", limite:"Fecha Límite", entrega:"Entrega", dias:"Días", avance:"Avance", estado:"Estado", entregado:"Entregado", detener:"Detener", indicador:"Indicador", obs:"Observación"};
+  const cells=[["proyecto",p.proyecto],["solicitado",p.solicitado||"—"],["responsable",p.responsable||"—"],["prioridad",p.prioridad||"—"],["inicio",p.inicio||"—"],["limite",p.limite||"—"],["entrega",p.entrega||"—"],["dias",(p.dias>0?p.dias:(p.dias===0?"0":`${p.dias}`))],["avance",p.avance],["estado",p.estado],["entregado",p.entregado],["detener",p.detener],["indicador",p.indicador],["obs",p.obs||"—"]];
+  for(const [k,v] of cells){
+    const td=document.createElement("td"); td.setAttribute("data-label",L[k]);
+    if(k==="avance"){ td.innerHTML=`<div class="muted">${fmtPct(p.avance)}</div><div class="progress"><div class="bar2" style="width:${Math.max(0,Math.min(100,p.avance))}%"></div></div>`; }
+    else if(k==="estado"){ td.innerHTML=`<span class="status ${statusClass(p.estado)}">${p.estado}</span>`; }
+    else if(k==="entregado"||k==="detener"){ td.innerHTML=`<span class="bool ${v?'y':'n'}">${v?'✓':'—'}</span>`; }
+    else if(k==="indicador"){ td.innerHTML=`<span class="chip ${p.indicador>=100?'ok':(p.indicador>=80?'warn':'bad')}">${fmtPct(p.indicador)}</span>`; }
+    else if(k==="obs"){ td.className="note"; td.textContent=v; }
+    else{ td.textContent=v; }
+    tr.appendChild(td);
+  }
+  return tr;
+}
+
+/* ==== KPIs y render ==== */
+const k = id => document.getElementById(id);
+function render(){
+  const data = sortBy(applyFilters(projects.slice()), sortKey);
+  // tabla
+  tbody.innerHTML=""; data.forEach(p=>tbody.appendChild(row(p)));
+  document.getElementById("foot").textContent = `${data.length} proyectos mostrados`;
+
+  // KPIs
+  const total=data.length;
+  const fin=data.filter(p=>p.estado==="Entregado"||p.entregado).length;
+  const proc=data.filter(p=>/proceso|Próxima/i.test(p.estado)).length;
+  const ven=data.filter(p=>/Vencida/i.test(p.estado)).length;
+  const week=data.filter(p=> (p.dias??999)<=7 && (p.dias??999)>=0 ).length;
+  const cumpl = total? (fin/total*100):0;
+
+  k("kTotal").textContent=total;
+  k("kFin").textContent=fin;
+  k("kCumpl").textContent=fmtPct(cumpl);
+  k("kBar").style.width=`${Math.min(100,cumpl)}%`;
+  k("kProc").textContent=proc;
+  k("kVen").textContent=ven;
+  k("kWeek").textContent=week;
+}
+
+/* ==== Export CSV ==== */
+function toCSV(rows){
+  const headers = ["Proyecto","Solicitado por","Responsable","Prioridad","Inicio","Fecha Límite","Fecha Entrega Final","Días Restantes","Avance (%)","Estado","Entregado","Detener Proyecto","Indicador de Cumplimiento","Observación"];
+  const map = p => [p.proyecto,p.solicitado||"",p.responsable||"",p.prioridad||"",p.inicio||"",p.limite||"",p.entrega||"",p.dias,p.avance,p.estado,p.entregado?"VERDADERO":"FALSO",p.detener?"VERDADERO":"FALSO",p.indicador,(p.obs||"").replace(/\n/g," ")];
+  const lines = [headers, ...applyFilters(projects).map(map)]
+    .map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+  return lines;
+}
+document.getElementById("btnCsv").addEventListener("click", ()=>{
+  const csv = toCSV(projects);
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob); const a=document.createElement("a");
+  a.href=url; a.download="seguimiento_proyectos.csv"; a.click(); URL.revokeObjectURL(url);
+});
+
+/* Eventos */
+["input","change"].forEach(ev=>{
+  q.addEventListener(ev, render);
+  fEstado.addEventListener(ev, render);
+  fPrioridad.addEventListener(ev, render);
+  fResp.addEventListener(ev, render);
+});
+document.querySelectorAll("thead th").forEach(th=>{
+  th.addEventListener("click", ()=>{ const k=th.dataset.k; if(!k) return; if(sortKey===k){sortAsc=!sortAsc}else{sortKey=k; sortAsc=true} render(); });
+});
+
+/* Init */
+fillResponsables();
+render();
+</script>
+</body>
+</html>
